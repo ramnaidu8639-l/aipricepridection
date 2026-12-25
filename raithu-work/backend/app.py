@@ -11,7 +11,7 @@ from database import init_db, close_db  # noqa: E402
 from routes.auth import auth_bp  # noqa: E402
 from routes.data import data_bp  # noqa: E402
 
-app = Flask(__name__, static_folder=str(PROJECT_DIR), static_url_path="")
+app = Flask(__name__, static_folder=None)
 app.config.from_object(Config)
 CORS(app, supports_credentials=True, origins=[
     "http://127.0.0.1:5000", "http://localhost:5000",
@@ -27,6 +27,11 @@ init_db(app)
 @app.get("/")
 def index():
     return send_from_directory(PROJECT_DIR, "index.html")
+
+# Only the frontend files are public; the backend folder must never be served.
+@app.get("/<any('index.html', 'script.js', 'style.css'):filename>")
+def frontend(filename):
+    return send_from_directory(PROJECT_DIR, filename)
 
 @app.get("/api/health")
 def health():
