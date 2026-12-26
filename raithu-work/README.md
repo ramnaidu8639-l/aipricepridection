@@ -38,7 +38,7 @@ python app.py
 - `GET /api/profile` and `PUT /api/profile` — authenticated farmer profile.
 - `GET /api/weather?location=...` — geocodes location and retrieves current conditions from Open-Meteo (no API key required).
 - `GET /api/market-prices?crop=Paddy&state=Andhra%20Pradesh&district=...` — data.gov.in adapter, requires a valid API key and resource ID.
-- `POST /api/predict` — trained scikit-learn model; deliberately returns HTTP 503 until a real dataset is provided and model trained.
+- `POST /api/predict` — forecast from the trained scikit-learn model; `GET /api/coverage` lists the crop markets it can forecast.
 - `POST /api/chat` — server-side OpenAI-compatible chat API; requires `AI_API_KEY` in `.env`.
 - `GET /api/health` and `GET /api/status` — health/configuration checks.
 
@@ -56,21 +56,20 @@ Restart Flask after editing `.env`. Never put this key in `script.js`, HTML, or 
 ## 5. Configure official mandi prices
 The market-price adapter is designed for a suitable daily commodity market dataset published through data.gov.in. Create an API key on the data.gov.in API portal and set both `DATA_GOV_API_KEY` and the exact `DATA_GOV_RESOURCE_ID` for the dataset whose field names match the adapter (commodity, state, district, market, arrival_date, min_price, max_price, modal_price). Government dataset schemas and access can change; confirm the selected resource's field names before relying on this integration. If the resource uses different field names, adjust `services/market_service.py` accordingly.
 
-## 6. Train the ML model with genuine data
-Put a CSV at `backend/datasets/historical_prices.csv` with these columns:
+## 6. Collect data and train the price model
+From the `backend` folder:
 
-```csv
-crop,state,district,market,date,modal_price
-Paddy,Andhra Pradesh,Konaseema,Amalapuram,2025-01-15,2300
+```bash
+python collect_data.py   # data.gov.in mandi prices -> datasets/historical_prices.csv
+python train_model.py    # -> ml/price_model.joblib
 ```
 
-The line above is a format illustration only, not a recommended training observation. Replace it with real, verified historical records. The starter training script requires at least 50 valid rows; more data across dates, crops and markets is strongly recommended. Then, from the `backend` folder with the virtual environment active, run:
+`collect_data.py` uses the Government of India "Variety-wise Daily Market Prices" dataset for Andhra Pradesh and Telangana. Set `DATA_GOV_API_KEY` to your own free key; without it the public sample key is used, which is limited to 10 rows per request and throttled.
 
-```powershell
-python train_model.py
-```
+The model forecasts the modal price up to 30 days ahead for one market and variety, from recent prices and the season. Only a quarter of its predicted change is applied, because with about a year of data the full swing was less accurate. On current data it is about as accurate as assuming the price stays the same. 
+**Today's price** uses a second model that also reads the last seven days of rain, temperature and humidity at the market (Open-Meteo). Below it, the app lists past prices from the weeks whose weather was closest to the present. On current data, adding weather barely changes the error (3.63% median with weather, 3.64% without). Run `python collect_weather.py` after `collect_data.py` to refresh the weather file.
 
-This trains a RandomForest regression pipeline and saves `backend/ml/price_model.joblib`. The endpoint returns a point estimate and the hold-out mean absolute error (MAE). The MAE is an evaluation metric, not a guaranteed prediction interval. Model quality depends on dataset quality, coverage and validation. This starter model uses crop, state, district, market and target-month categories; it is a baseline, not a production-grade time-series forecasting system.
+Training reports its median error on the most recent 90 days next to the naive guess that the price does not change. Run both commands again to refresh the data; the Docker build retrains from the committed CSV. Markets with no report in the last 45 days are not offered.
 
 ## 7. Database: SQLite or Oracle Database
 
@@ -98,8 +97,8 @@ The app uses Flask's signed session cookie; keep `FLASK_SECRET_KEY` private. Bef
 
 ## 8. Notes / honest limitations
 - Weather data is live when the external Open-Meteo service is reachable. Weather provider errors are reported rather than replaced with fabricated values.
-- Market prices are unavailable until you configure a compatible data.gov.in resource.
-- ML predictions are unavailable until you supply genuine historical data and train the model. No hard-coded price samples are used as predictions.
+- Without a data.gov.in key, "actual mandi prices" shows the collected copy, with the date of each record.
+- Forecasts are only as current as `datasets/historical_prices.csv`; no hard-coded price samples are used.
 - AI chat is unavailable until a valid server-side AI key is configured.
 - On the registration screen, the farmer can choose **Use my current location**. The browser asks permission; after approval, the app reverse-geocodes the coordinates into a village/district and suggests a supported language based on the detected Indian state (or browser language). The farmer can edit the location and language before registering. Location access requires HTTPS (or localhost) and can be denied; manual entry remains available.
 - The language selection is saved to the farmer profile; the current frontend translates its supported navigation labels, while backend AI answers are instructed to use the selected language.

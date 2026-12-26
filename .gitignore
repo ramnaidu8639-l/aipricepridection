@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+*.db
+raithu-work/backend/datasets/cache/
+raithu-work/backend/ml/price_model.joblib

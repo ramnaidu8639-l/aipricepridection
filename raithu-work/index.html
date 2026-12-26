@@ -83,23 +83,19 @@
 
         <div class="section-heading crop-heading"><div><p class="eyebrow dark-eyebrow">MARKET INSIGHTS</p><h3 data-i18n="priceSnapshot">Crop price snapshot</h3></div><button class="text-btn" data-go="prediction">View prediction →</button></div>
         <div class="prediction-preview">
-          <div class="preview-copy"><div class="tag">MODEL OUTPUT</div><h3 id="previewCrop">Paddy (Rice)</h3><p>Indicative market price per quintal</p><div class="preview-price" id="previewPrice">Not available <small>until model is trained</small></div><span class="trend">Train the model to see a price forecast</span></div>
+          <div class="preview-copy"><div class="tag">MODEL OUTPUT</div><h3 id="previewCrop">Your crop</h3><p>Indicative market price per quintal</p><div class="preview-price" id="previewPrice">— <small>no forecast yet</small></div><span class="trend" id="previewNote">Run a prediction to see a forecast</span></div>
           <div class="preview-chart"><canvas id="miniChart" aria-label="Illustrative crop price trend"></canvas></div>
         </div>
-        <div class="disclaimer">ⓘ Estimates shown in demo mode are illustrative, not live mandi prices or guaranteed AI forecasts. Verify rates with your nearest market before selling.</div>
+        <div class="disclaimer">ⓘ Forecasts come from a model trained on Government of India (data.gov.in) mandi prices and are not guaranteed. Verify rates with your nearest market before selling.</div>
       </section>
 
       <section id="prediction" class="page-section hidden">
-        <div class="page-title"><div><p class="eyebrow dark-eyebrow">MARKET INTELLIGENCE</p><h2 data-i18n="predictionTitle">Crop price prediction</h2><p class="muted">Choose your crop and conditions to explore an indicative price outlook.</p></div><span class="soft-icon">📈</span></div>
+        <div class="page-title"><div><p class="eyebrow dark-eyebrow">MARKET INTELLIGENCE</p><h2 data-i18n="predictionTitle">Crop price prediction</h2><p class="muted">Choose a crop and market to see where its price is likely to go.</p></div><span class="soft-icon">📈</span></div>
         <div class="form-panel">
           <div class="form-grid">
-            <div><label for="cropSelect">Select crop</label><select id="cropSelect"><option value="Paddy">Paddy (Rice)</option><option value="Maize">Maize</option><option value="Cotton">Cotton</option><option value="Chilli">Chilli</option><option value="Groundnut">Groundnut</option><option value="Turmeric">Turmeric</option><option value="Tomato">Tomato</option><option value="Onion">Onion</option><option value="Sugarcane">Sugarcane</option><option value="Red gram">Red gram</option></select></div>
-            <div><label for="seasonSelect">Season</label><select id="seasonSelect"><option>Kharif</option><option>Rabi</option><option>Summer</option></select></div>
-            <div><label for="soilSelect">Soil type</label><select id="soilSelect"><option>Alluvial</option><option>Black soil</option><option>Red soil</option><option>Sandy</option><option>Clay</option></select></div>
-            <div><label for="marketInput">Nearby market / mandi</label><input id="marketInput" placeholder="e.g. Kakinada" /></div>
-            <div><label for="stateInput">State</label><input id="stateInput" value="Andhra Pradesh" /></div>
-            <div><label for="districtInput">District</label><input id="districtInput" placeholder="e.g. Konaseema" /></div>
-            <div><label for="horizonSelect">Prediction period</label><select id="horizonSelect"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
+            <div><label for="cropSelect">Select crop</label><select id="cropSelect"></select></div>
+            <div><label for="marketSelect">Market and variety</label><select id="marketSelect"></select></div>
+            <div><label for="horizonSelect">Prediction period</label><select id="horizonSelect"><option value="0">Today (with present weather)</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
           </div>
           <button id="predictBtn" class="primary-btn">Generate ML prediction <span>→</span></button>
           <button id="marketBtn" class="outline-btn" type="button">Check actual mandi prices</button>
@@ -107,11 +103,17 @@
           <div id="marketResults" class="tiny muted"></div>
         </div>
         <div id="predictionResult" class="result-panel">
-          <div class="result-head"><div><span class="tag">MODEL OUTPUT</span><h3 id="resultCrop">Paddy (Rice)</h3><p class="muted" id="resultMarket">Indicative estimate • per quintal</p></div><div class="result-price"><strong id="resultPrice">—</strong><span>per quintal</span></div></div>
-          <div class="chart-wrap"><div class="chart-title"><div><strong>Price outlook</strong><p class="muted tiny">Prediction output and model error range; not a guaranteed price</p></div><span class="chart-legend"><i></i> Estimated price</span></div><canvas id="priceChart" aria-label="Illustrative crop price prediction chart"></canvas></div>
-          <div class="result-foot"><span>✓ Estimate updated from selected inputs</span><span id="resultRange">No trained model connected</span></div>
+          <div class="result-head"><div><span class="tag">MODEL OUTPUT</span><h3 id="resultCrop">Your crop</h3><p class="muted" id="resultMarket">Indicative estimate • per quintal</p></div><div class="result-price"><strong id="resultPrice">—</strong><span>per quintal</span></div></div>
+          <div class="chart-wrap"><div class="chart-title"><div><strong>Price outlook</strong><p class="muted tiny">Recent mandi prices followed by the forecast; not a guaranteed price</p></div><span class="chart-legend"><i></i> Estimated price</span></div><canvas id="priceChart" aria-label="Illustrative crop price prediction chart"></canvas></div>
+          <div class="result-foot"><span>Source: data.gov.in mandi prices</span><span id="resultRange">No forecast yet</span></div>
         </div>
-        <div class="disclaimer">Predictions are estimates, not guaranteed prices. A trained model and genuine historical mandi dataset must be installed before predictions are available.</div>
+        <div id="similarWeather" class="result-panel hidden">
+          <h3>Previous prices in weather like today's</h3>
+          <p class="muted tiny" id="presentWeather"></p>
+          <p id="similarSummary"></p>
+          <div class="table-wrap"><table class="similar-table"><thead><tr><th>Date</th><th>Price / quintal</th><th>Rain (7 days)</th><th>Temperature</th><th>Humidity</th></tr></thead><tbody id="similarRows"></tbody></table></div>
+        </div>
+        <div class="disclaimer">Predictions are estimates, not guaranteed prices. Weather from Open-Meteo. Only markets that reported recently are listed.</div>
       </section>
 
       <section id="assistant" class="page-section hidden">

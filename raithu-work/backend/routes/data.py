@@ -1,10 +1,11 @@
+import requests
 from flask import Blueprint, request, jsonify, g, current_app
 from database import get_db
 from utils.auth import login_required
 from services.weather_service import get_weather
 from services.market_service import latest_market_prices
 from services.ai_service import answer_farmer
-from ml.predictor import predict_price
+from ml.predictor import predict_price, estimate_today, coverage
 
 data_bp = Blueprint("data", __name__)
 
@@ -30,23 +31,34 @@ def market_prices():
         current_app.logger.exception("Market data provider error")
         return jsonify(error="Market price service is temporarily unavailable."), 502
 
+@data_bp.get("/coverage")
+@login_required
+def forecast_coverage():
+    try: return jsonify(markets=coverage())
+    except FileNotFoundError as e: return jsonify(error=str(e)), 503
+
 @data_bp.post("/predict")
 @login_required
 def predict():
     data = request.get_json(silent=True) or {}
-    required = ["crop", "state", "district", "market"]
+    required = ["crop", "state", "district", "market", "variety"]
     if any(not str(data.get(k, "")).strip() for k in required):
-        return jsonify(error="Crop, state, district and market are required."), 400
+        return jsonify(error="Crop, state, district, market and variety are required."), 400
     try: horizon = int(data.get("horizon_days", 7))
     except (TypeError, ValueError): return jsonify(error="Prediction period must be a number of days."), 400
-    if horizon not in (7, 14, 30): return jsonify(error="Choose a prediction period of 7, 14 or 30 days."), 400
+    if horizon not in (0, 7, 14, 30): return jsonify(error="Choose today or a prediction period of 7, 14 or 30 days."), 400
     try:
-        result = predict_price(*(str(data[k]).strip() for k in required), horizon)
+        choice = [str(data[k]).strip() for k in required]
+        result = estimate_today(*choice) if horizon == 0 else predict_price(*choice, horizon)
         db = get_db()
         db.execute("INSERT INTO crop_predictions(farmer_id,crop,state,district,market,horizon_days,predicted_price,model_version) VALUES(?,?,?,?,?,?,?,?)",
           (g.farmer["id"], data["crop"],data["state"],data["district"],data["market"],horizon,result["predicted_price"],result["model_version"]))
         db.commit()
         return jsonify(prediction=result, label="ML prediction; not a guaranteed market price")
+    except LookupError as e: return jsonify(error=str(e)), 404
+    except requests.RequestException:
+        current_app.logger.warning("Weather provider unavailable")
+        return jsonify(error="Weather service is temporarily unavailable. Please try again later."), 502
     except FileNotFoundError as e: return jsonify(error=str(e)), 503
     except Exception:
         current_app.logger.exception("Prediction error")
