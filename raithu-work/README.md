@@ -66,7 +66,10 @@ python train_model.py    # -> ml/price_model.joblib
 
 `collect_data.py` uses the Government of India "Variety-wise Daily Market Prices" dataset for Andhra Pradesh and Telangana. Set `DATA_GOV_API_KEY` to your own free key; without it the public sample key is used, which is limited to 10 rows per request and throttled.
 
-The model forecasts the modal price up to 30 days ahead for one market and variety, from recent prices and the season. Only a quarter of its predicted change is applied, because with about a year of data the full swing was less accurate. On current data it is about as accurate as assuming the price stays the same. Training reports its median error on the most recent 90 days next to the naive guess that the price does not change. Run both commands again to refresh the data; the Docker build retrains from the committed CSV. Markets with no report in the last 45 days are not offered.
+The model forecasts the modal price up to 30 days ahead for one market and variety, from recent prices and the season. Only a quarter of its predicted change is applied, because with about a year of data the full swing was less accurate. On current data it is about as accurate as assuming the price stays the same. 
+**Today's price** uses a second model that also reads the last seven days of rain, temperature and humidity at the market (Open-Meteo). Below it, the app lists past prices from the weeks whose weather was closest to the present. On current data, adding weather barely changes the error (3.63% median with weather, 3.64% without). Run `python collect_weather.py` after `collect_data.py` to refresh the weather file.
+
+Training reports its median error on the most recent 90 days next to the naive guess that the price does not change. Run both commands again to refresh the data; the Docker build retrains from the committed CSV. Markets with no report in the last 45 days are not offered.
 
 ## 7. Database: SQLite or Oracle Database
 
